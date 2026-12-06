@@ -66,8 +66,8 @@ class Notifier:
         try:
             if SDK >= 26:
                 Channel = autoclass("android.app.NotificationChannel")
-                ch = Channel(CHANNEL, "DCED Plyer playback", 2)
-                ch.setDescription("Music playback controls")
+                ch = Channel(CHANNEL, "پخش موسیقی MPDG Player", 2)
+                ch.setDescription("کنترل\u200cهای پخش موسیقی")
                 try:
                     ch.setShowBadge(False)
                 except Exception:
@@ -80,7 +80,7 @@ class Notifier:
             MediaSession = autoclass("android.media.session.MediaSession")
             Handler = autoclass("android.os.Handler")
             Looper = autoclass("android.os.Looper")
-            self.session = MediaSession(ctx, "DCED Plyer")
+            self.session = MediaSession(ctx, "MPDG Player")
             self.session.setFlags(3)
             self.session.setCallback(autoclass("org.dced.player.MediaCallback")(),
                                      Handler(Looper.getMainLooper()))
@@ -103,7 +103,7 @@ class Notifier:
     def promote(self):
         """Replace the default python-for-android notification right away."""
         try:
-            self.notify("DCED Plyer", "", None, False, media=False)
+            self.notify("MPDG Player", "", None, False, media=False)
         except Exception:
             log("promote")
 
@@ -203,7 +203,7 @@ class Notifier:
             return
         try:
             playing = core.engine.playing()
-            title = it["title"] or "DCED Plyer"   # raw text: Android shapes Persian itself
+            title = it["title"] or "MPDG Player"   # raw text: Android shapes Persian itself
             artist = it["artist"] or ""
             pos = int(core.engine.pos() * 1000)
             dur = int(core.engine.dur() * 1000)
@@ -236,7 +236,7 @@ class Notifier:
                 pb.setState(3 if playing else 2, pos, 1.0 if playing else 0.0)
                 sh_i, rp_i = self.mode_icons()
                 for name, label, icon in (
-                        ("close", "Close", RD.ic_menu_close_clear_cancel),):
+                        ("close", "بستن", RD.ic_menu_close_clear_cancel),):
                     try:
                         pb.addCustomAction(name, label, icon)
                     except Exception:
@@ -284,11 +284,11 @@ class Notifier:
         if bmp is not None:
             b.setLargeIcon(bmp)
         if media:
-            b.addAction(RD.ic_media_previous, "Previous", pending("PREV", 11))
+            b.addAction(RD.ic_media_previous, "قبلی", pending("PREV", 11))
             b.addAction(RD.ic_media_pause if playing else RD.ic_media_play,
-                        "Pause" if playing else "Play", pending("TOGGLE", 12))
-            b.addAction(RD.ic_media_next, "Next", pending("NEXT", 13))
-            b.addAction(RD.ic_menu_close_clear_cancel, "Close", pending("CLOSE", 14))
+                        "توقف" if playing else "پخش", pending("TOGGLE", 12))
+            b.addAction(RD.ic_media_next, "بعدی", pending("NEXT", 13))
+            b.addAction(RD.ic_menu_close_clear_cancel, "بستن", pending("CLOSE", 14))
             if self.session is not None:
                 MediaStyle = autoclass("android.app.Notification$MediaStyle")
                 style = MediaStyle()

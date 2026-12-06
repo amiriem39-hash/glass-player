@@ -70,7 +70,9 @@ _AR = re.compile("[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
 
 # ------------------------------------------------------------ text helpers
 def fa(t):
-    """Reshape Persian/Arabic text so Kivy draws it correctly."""
+    """Reshape Persian/Arabic text so Kivy draws it correctly (line by line)."""
+    if t and "\n" in t:
+        return "\n".join(fa(x) for x in t.split("\n"))
     if _SHAPE and t and _AR.search(t):
         try:
             return get_display(arabic_reshaper.reshape(t))
@@ -810,7 +812,7 @@ class Remote:
             act = get_activity()
             autoclass(act.getPackageName() + ".ServicePlayer").start(act, "")
         except Exception:
-            self.app.toast("Player service failed to start")
+            self.app.toast("اجرای سرویس پخش ناموفق بود")
 
     def send(self, msg, start=False):
         if self.local is not None:
@@ -1982,7 +1984,7 @@ KV = r'''
                 padding: dp(16), 0
                 TextInput:
                     id: q
-                    hint_text: 'Search title or artist'
+                    hint_text: app.tr('جستجوی نام آهنگ یا خواننده')
                     multiline: False
                     background_normal: ''
                     background_active: ''
@@ -2115,14 +2117,14 @@ KV = r'''
             halign: 'center'
             valign: 'middle'
         TxtBtn:
-            text: 'Delete from phone'
+            text: app.tr('حذف از گوشی')
             bgc: .95, .25, .3, .85
             on_release: root.dismiss(); app.do_delete(True)
         TxtBtn:
-            text: 'Remove from list only'
+            text: app.tr('فقط از لیست حذف شود')
             on_release: root.dismiss(); app.do_delete(False)
         TxtBtn:
-            text: 'Cancel'
+            text: app.tr('انصراف')
             bgc: 1, 1, 1, .05
             on_release: root.dismiss()
 '''
@@ -2461,14 +2463,17 @@ DEL_REQ = 7311
 BG_REQ = 7312
 VID_REQ = 7313
 # sort choices: (key, label)
-SORTS = [("default", "Default (file name)"), ("title", "Title: A to Z"),
-         ("title_d", "Title: Z to A"), ("artist", "Artist: A to Z"),
-         ("new", "Newest first"), ("old", "Oldest first"),
-         ("big", "Biggest file first"), ("small", "Smallest file first")]
+SORTS = [("default", "پیش\u200cفرض (نام فایل)"), ("title", "عنوان: الف تا ی"),
+         ("title_d", "عنوان: ی تا الف"), ("artist", "خواننده: الف تا ی"),
+         ("new", "جدیدترین اول"), ("old", "قدیمی\u200cترین اول"),
+         ("big", "بزرگ\u200cترین فایل اول"), ("small", "کوچک\u200cترین فایل اول")]
 # preset background colours for the song list (used behind / without a photo)
 BG_PRESETS = [(.03, .024, .07), (0., 0., 0.), (.02, .05, .13),
               (.13, .02, .05), (.02, .09, .05), (.10, .05, .02)]
 APP_VERSION = "1.5"
+MYKET_PKG = "org.glass.glassplayer"     # package.domain + package.name from buildozer.spec
+CREATOR = "امیرمحمد مختاری"
+DESIGNERS = ("مهدی بیدی", "امیرعلی دولت\u200cآبادی")
 
 
 def prep(s):
@@ -2493,8 +2498,8 @@ class GlassApp(App):
     cur_artist = StringProperty("")
     cur_letter = StringProperty("")
     cur_hue = NumericProperty(0)
-    count_text = StringProperty("loading...")
-    empty_text = StringProperty("Loading your music...")
+    count_text = StringProperty(fa("در حال بارگذاری..."))
+    empty_text = StringProperty(fa("در حال بارگذاری موسیقی\u200cها..."))
     nsongs = NumericProperty(0)
     t0 = StringProperty("0:00")
     t1 = StringProperty("0:00")
@@ -2550,11 +2555,11 @@ class GlassApp(App):
             rr = RoundedRectangle(radius=[dp(24)])
         box.bind(pos=lambda w, v: setattr(rr, "pos", v),
                  size=lambda w, v: setattr(rr, "size", v))
-        box.add_widget(Label(text=title, font_size=sp(18), size_hint_y=None, height=dp(30)))
+        box.add_widget(Label(text=fa(title), font_size=sp(18), size_hint_y=None, height=dp(30)))
         inner = BoxLayout(orientation="vertical", spacing=dp(8), size_hint_y=None)
         inner.bind(minimum_height=inner.setter("height"))
         for txt, fn in items:
-            b = TxtBtn(text=txt)
+            b = TxtBtn(text=fa(txt))
             b.bgc = [1, 1, 1, .08]
             b.bind(on_release=lambda w, f=fn: (mv.dismiss(), f()))
             inner.add_widget(b)
@@ -2611,7 +2616,7 @@ class GlassApp(App):
 
     def pick_bg(self):
         if platform != "android":
-            self.toast("Picking a photo works on the phone only")
+            self.toast("انتخاب عکس فقط روی گوشی کار می\u200cکند")
             return
         try:
             from jnius import autoclass
@@ -2621,7 +2626,7 @@ class GlassApp(App):
             it.addCategory(Intent.CATEGORY_OPENABLE)
             get_activity().startActivityForResult(it, BG_REQ)
         except Exception:
-            self.toast("Could not open the gallery")
+            self.toast("باز کردن گالری ممکن نشد")
 
     def _bg_from_uri(self, uri):
         """Decode the picked photo (down-scaled), save it as our own jpg."""
@@ -2656,9 +2661,9 @@ class GlassApp(App):
                     os.remove(old)
                 except Exception:
                     pass
-            self.toast("Background set")
+            self.toast("پس\u200cزمینه تنظیم شد")
         except Exception:
-            self.toast("Could not use that photo")
+            self.toast("استفاده از این عکس ممکن نشد")
 
     def clear_bg(self):
         old = self.bg_img
@@ -2668,7 +2673,7 @@ class GlassApp(App):
                 os.remove(old)
             except Exception:
                 pass
-        self.toast("Background removed")
+        self.toast("پس\u200cزمینه حذف شد")
 
     def _apply_flip(self):
         st = self.stage
@@ -2686,8 +2691,8 @@ class GlassApp(App):
     def open_more(self, btn):
         wx, wy = btn.to_window(*btn.pos)
         ov = FloatLayout()
-        entries = [("Equalizer", self.open_eq), ("Sort songs", self.open_sort),
-                   ("Add video", self.pick_video)]
+        entries = [(fa("اکولایزر"), self.open_eq), (fa("مرتب\u200cسازی آهنگ\u200cها"), self.open_sort),
+                   (fa("افزودن ویدیو"), self.pick_video)]
         w, h = dp(170), dp(10 + 53 * len(entries))
         box = BoxLayout(orientation="vertical", size_hint=(None, None), size=(w, h),
                         padding=dp(5), spacing=dp(5))
@@ -2708,7 +2713,7 @@ class GlassApp(App):
     # ---- sorting
     def open_sort(self):
         cur = self.sort_mode
-        self._menu("Sort songs by",
+        self._menu("مرتب\u200cسازی بر اساس",
                    [(("\u2022  " if k == cur else "") + lab, (lambda k=k: self.set_sort(k)))
                     for k, lab in SORTS])
 
@@ -2718,7 +2723,7 @@ class GlassApp(App):
         if self.remote.ready:
             self.write_queue()
             self.remote.send({"c": "queue"})
-        self.toast("Sorted: " + dict(SORTS).get(mode, mode))
+        self.toast("مرتب\u200cسازی: " + dict(SORTS).get(mode, mode))
 
     def _sorted(self, lst):
         m = self.sort_mode
@@ -2737,7 +2742,7 @@ class GlassApp(App):
     # ---- videos in the playlist
     def pick_video(self):
         if platform != "android":
-            self.toast("Adding videos works on the phone only")
+            self.toast("افزودن ویدیو فقط روی گوشی کار می\u200cکند")
             return
         try:
             from jnius import autoclass
@@ -2749,7 +2754,7 @@ class GlassApp(App):
             it.addFlags(1 | 64)         # read + persistable permission
             get_activity().startActivityForResult(it, VID_REQ)
         except Exception:
-            self.toast("Could not open the file picker")
+            self.toast("باز کردن انتخاب فایل ممکن نشد")
 
     def _add_videos(self, uris):
         """Worker thread: read name/size, grab a preview frame, then update the list."""
@@ -2764,7 +2769,7 @@ class GlassApp(App):
             CF = autoclass("android.graphics.Bitmap$CompressFormat")
             FOS = autoclass("java.io.FileOutputStream")
         except Exception:
-            Clock.schedule_once(lambda dt: self.toast("Could not add video"))
+            Clock.schedule_once(lambda dt: self.toast("افزودن ویدیو ممکن نشد"))
             return
         known = set(v["path"] for v in self.videos)
         for us in uris:
@@ -2813,7 +2818,7 @@ class GlassApp(App):
 
     def _videos_added(self, out):
         if not out:
-            self.toast("Nothing new to add")
+            self.toast("مورد جدیدی برای افزودن نیست")
             return
         for v in out:
             if v.get("thumb"):
@@ -2821,7 +2826,7 @@ class GlassApp(App):
         self.videos += out
         save_videos(self.videos)
         self.refresh()
-        self.toast("%d video%s added" % (len(out), "" if len(out) == 1 else "s"))
+        self.toast("%d ویدیو اضافه شد" % len(out))
 
     # ---- video player (in the cover area, or full screen)
     def _stage_rect(self):
@@ -2831,7 +2836,7 @@ class GlassApp(App):
 
     def play_video(self, s):
         if platform != "android":
-            self.toast("Videos play on the phone only")
+            self.toast("ویدیو فقط روی گوشی پخش می\u200cشود")
             return
         if self.playing and not self.vid_mode:
             self.toggle()                       # pause the music first
@@ -2867,7 +2872,7 @@ class GlassApp(App):
 
     def vid_error(self, msg=""):
         self.vid_exit()
-        self.toast("Can't play this video" + (" (%s)" % msg if msg else ""))
+        self.toast("پخش این ویدیو ممکن نیست" + (" (%s)" % msg if msg else ""))
 
     def vid_done(self):
         if not self.vid_mode:
@@ -2928,7 +2933,7 @@ class GlassApp(App):
             am = cast("android.media.AudioManager", get_activity().getSystemService("audio"))
             am.adjustStreamVolume(3, 1 if d > 0 else -1, 1)
         except Exception:
-            self.toast("Volume control failed")
+            self.toast("تنظیم صدا ناموفق بود")
 
     def _vid_tick(self, now):
         vo = self.vo
@@ -2967,14 +2972,14 @@ class GlassApp(App):
         root = BoxLayout(orientation="vertical", padding=dp(16), spacing=dp(10))
         self._dark(root, 26)
         head = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
-        head.add_widget(Label(text="Equalizer", font_size=sp(20), halign="left",
+        head.add_widget(Label(text=fa("اکولایزر"), font_size=sp(20), halign="left",
                               valign="middle"))
-        onb = TxtBtn(text="ON" if eq["on"] else "OFF", size_hint_x=None, width=dp(84))
+        onb = TxtBtn(text=fa("روشن" if eq["on"] else "خاموش"), size_hint_x=None, width=dp(84))
         onb.bgc = list(self.c1[:3]) + [.8] if eq["on"] else [1, 1, 1, .12]
 
         def tog(*a):
             eq["on"] = not eq["on"]
-            onb.text = "ON" if eq["on"] else "OFF"
+            onb.text = fa("روشن" if eq["on"] else "خاموش")
             onb.bgc = list(self.c1[:3]) + [.8] if eq["on"] else [1, 1, 1, .12]
             self.eq_changed()
         onb.bind(on_release=tog)
@@ -3001,26 +3006,24 @@ class GlassApp(App):
             row.add_widget(col)
         root.add_widget(row)
         pr = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-        for nm, vals in (("Flat", [0, 0, 0, 0, 0]), ("Bass", [7, 5, 0, -1, -2]),
-                         ("Pop", [-1, 2, 4, 2, -1]), ("Rock", [5, 3, -2, 3, 5]),
-                         ("Vocal", [-3, -1, 4, 3, -1])):
-            pb = TxtBtn(text=nm, font_size=sp(13))
+        for nm, vals in (("بدون افکت", [0, 0, 0, 0, 0]), ("بیس", [7, 5, 0, -1, -2]),
+                         ("پاپ", [-1, 2, 4, 2, -1]), ("راک", [5, 3, -2, 3, 5]),
+                         ("وکال", [-3, -1, 4, 3, -1])):
+            pb = TxtBtn(text=fa(nm), font_size=sp(13))
             pb.height = dp(44)
             pb.bgc = [1, 1, 1, .1]
 
             def ap(w, v=vals):
                 eq["on"] = True
-                onb.text, onb.bgc = "ON", list(self.c1[:3]) + [.8]
+                onb.text, onb.bgc = fa("روشن"), list(self.c1[:3]) + [.8]
                 for (sl, lv), x in zip(sliders, v):
                     sl.value = x
             pb.bind(on_release=ap)
             pr.add_widget(pb)
         root.add_widget(pr)
-        for nm, key, mx in (("Bass boost", "bass", 1000), ("3D surround", "virt", 1000),
-                            ("Loudness", "loud", 1500)):
+        for nm, key, mx in (("تقویت بیس", "bass", 1000), ("صدای سه\u200cبعدی", "virt", 1000),
+                            ("بلندی صدا", "loud", 1500)):
             r = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(8))
-            r.add_widget(Label(text=nm, font_size=sp(14), size_hint_x=None, width=dp(96),
-                               halign="left", valign="middle", text_size=(dp(96), dp(40))))
             sl = Slider(min=0, max=mx, value=eq[key], value_track=True,
                         value_track_color=self.c2, cursor_size=(dp(22), dp(22)))
 
@@ -3029,8 +3032,10 @@ class GlassApp(App):
                 self.eq_changed()
             sl.bind(value=f)
             r.add_widget(sl)
+            r.add_widget(Label(text=fa(nm), font_size=sp(14), size_hint_x=None, width=dp(110),
+                               halign="right", valign="middle", text_size=(dp(110), dp(40))))
             root.add_widget(r)
-        cb = TxtBtn(text="Done")
+        cb = TxtBtn(text=fa("تأیید"))
         cb.bgc = [1, 1, 1, .1]
         cb.bind(on_release=lambda *a: mv.dismiss())
         root.add_widget(cb)
@@ -3048,11 +3053,11 @@ class GlassApp(App):
                  size=(dp(44), dp(44)))
         x.bind(on_release=lambda *a: mv.dismiss())
         head.add_widget(x)
-        head.add_widget(Label(text="Settings", font_size=sp(22), halign="left",
+        head.add_widget(Label(text=fa("تنظیمات"), font_size=sp(22), halign="left",
                               valign="middle", text_size=(dp(200), dp(48))))
         root.add_widget(head)
         tabs = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
-        t1, t2 = TxtBtn(text="Personalize"), TxtBtn(text="About")
+        t1, t2 = TxtBtn(text=fa("شخصی\u200cسازی")), TxtBtn(text=fa("درباره"))
         tabs.add_widget(t1)
         tabs.add_widget(t2)
         root.add_widget(tabs)
@@ -3081,8 +3086,9 @@ class GlassApp(App):
         col.bind(minimum_height=col.setter("height"))
 
         def sec(t):
-            col.add_widget(Label(text=t, font_size=sp(13), color=(1, 1, 1, .55),
-                                 size_hint_y=None, height=dp(28), halign="left",
+            col.add_widget(Label(text=fa(t), font_size=sp(13), color=(1, 1, 1, .55),
+                                 size_hint_y=None, height=dp(28), halign="right",
+                                 padding=(dp(12), 0),
                                  text_size=(Window.width - dp(28), dp(28))))
 
         def tog(label, key):
@@ -3090,39 +3096,41 @@ class GlassApp(App):
             b.bgc = [1, 1, 1, .08]
 
             def upd():
-                b.text = "%s:  %s" % (label, "ON" if getattr(self, key) else "OFF")
+                b.text = fa("%s:  %s" % (label, "روشن" if getattr(self, key) else "خاموش"))
             upd()
             b.bind(on_release=lambda *a: (self.pset(key, not getattr(self, key)), upd()))
             col.add_widget(b)
 
         def sld(label, key, lo, hi, step=0):
             r = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(8), padding=(dp(6), 0))
-            r.add_widget(Label(text=label, font_size=sp(14), size_hint_x=.42, halign="left",
-                               valign="middle", text_size=((Window.width - dp(40)) * .42, dp(52))))
             sl = Slider(min=lo, max=hi, value=getattr(self, key), step=step,
                         value_track=True, value_track_color=self.c2,
                         cursor_size=(dp(22), dp(22)))
             sl.bind(value=lambda w, v: self.pset(key, v))
             r.add_widget(sl)
+            lb = Label(text=fa(label), font_size=sp(14), size_hint_x=None, width=dp(130),
+                       halign="right", valign="middle")
+            lb.bind(size=lambda w, v: setattr(w, "text_size", v))
+            r.add_widget(lb)
             col.add_widget(r)
-        sec("COLORS")
-        tog("Colors follow the cover", "theme_auto")
-        sld("Accent color", "accent_hue", 0, 360)
-        sec("SONG LIST BACKGROUND AND LIGHTS")
-        tog("Glow lights", "glow_on")
-        pb = TxtBtn(text="Choose a photo for the song list")
+        sec("رنگ\u200cها")
+        tog("رنگ\u200cها از کاور آهنگ", "theme_auto")
+        sld("رنگ اصلی", "accent_hue", 0, 360)
+        sec("پس\u200cزمینه و نورهای لیست آهنگ\u200cها")
+        tog("نورهای درخشان", "glow_on")
+        pb = TxtBtn(text=fa("انتخاب عکس برای لیست آهنگ\u200cها"))
         pb.bgc = [1, 1, 1, .08]
         pb.bind(on_release=lambda *a: self.pick_bg())
         col.add_widget(pb)
-        cb = TxtBtn(text="Remove photo")
+        cb = TxtBtn(text=fa("حذف عکس"))
         cb.bgc = [1, 1, 1, .08]
         cb.bind(on_release=lambda *a: self.clear_bg())
         col.add_widget(cb)
-        sld("Photo darkness", "bg_dim", 0, .85)
+        sld("تیرگی عکس", "bg_dim", 0, .85)
         sw = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8), padding=(dp(6), 0))
-        sw.add_widget(Label(text="Background color", font_size=sp(14), size_hint_x=.34,
-                            halign="left", valign="middle",
-                            text_size=((Window.width - dp(40)) * .34, dp(48))))
+        bg_lbl = Label(text=fa("رنگ پس\u200cزمینه"), font_size=sp(14), size_hint_x=None,
+                       width=dp(130), halign="right", valign="middle")
+        bg_lbl.bind(size=lambda w, v: setattr(w, "text_size", v))
         btns = []
 
         def mark():
@@ -3139,19 +3147,20 @@ class GlassApp(App):
             b.bind(on_release=lambda w, j=j: pick(j))
             btns.append(b)
             sw.add_widget(b)
+        sw.add_widget(bg_lbl)
         mark()
         col.add_widget(sw)
-        sec("LIST AND MINI PLAYER")
-        sld("List transparency", "row_fill", .02, .3)
-        sld("Mini player opacity", "mini_op", .2, 1)
-        sld("Corner roundness", "rad_row", 6, 34)
-        sec("PLAYER")
-        tog("Cover upside-down", "flip")
-        tog("Move with phone tilt", "tilt_on")
-        tog("Equalizer bars", "viz_on")
-        sld("3D strength", "fx3d", 0, 1.6)
-        sld("Cover auto-motion", "sway", 0, 1.5)
-        rb = TxtBtn(text="Reset to default")
+        sec("لیست و مینی\u200cپلیر")
+        sld("شفافیت لیست", "row_fill", .02, .3)
+        sld("شفافیت مینی\u200cپلیر", "mini_op", .2, 1)
+        sld("گردی گوشه\u200cها", "rad_row", 6, 34)
+        sec("پخش\u200cکننده")
+        tog("کاور وارونه", "flip")
+        tog("حرکت با شیب گوشی", "tilt_on")
+        tog("نوارهای اکولایزر", "viz_on")
+        sld("قدرت سه\u200cبعدی", "fx3d", 0, 1.6)
+        sld("حرکت خودکار کاور", "sway", 0, 1.5)
+        rb = TxtBtn(text=fa("بازگشت به پیش\u200cفرض"))
         rb.bgc = [.95, .25, .3, .55]
 
         def reset(*a):
@@ -3163,27 +3172,72 @@ class GlassApp(App):
             self._load_bg()
             self.refresh()
             mv.dismiss()
-            self.toast("Reset")
+            self.toast("بازنشانی شد")
         rb.bind(on_release=reset)
         col.add_widget(rb)
         sv.add_widget(col)
         return sv
 
     def _about_view(self):
-        b = BoxLayout(orientation="vertical", spacing=dp(6), padding=dp(10))
-        b.add_widget(Label(text="MPDG Player", font_name="Display", font_size=sp(32),
-                           size_hint_y=None, height=dp(60)))
-        for k, v in (("Version", APP_VERSION), ("Songs", str(self.nsongs)),
-                     ("Engine", "Android MediaPlayer + AudioFX"),
-                     ("Features", "3D cover, equalizer, notification controls")):
-            r = BoxLayout(size_hint_y=None, height=dp(44))
-            r.add_widget(Label(text=k, color=(1, 1, 1, .6), halign="left", valign="middle",
-                               text_size=(dp(100), dp(44)), size_hint_x=None, width=dp(100)))
-            r.add_widget(Label(text=v, halign="left", valign="middle",
-                               text_size=(Window.width - dp(160), dp(44))))
-            b.add_widget(r)
-        b.add_widget(Widget())
-        return b
+        """Glass About page: version, creator, designers, Myket links."""
+        from kivy.uix.scrollview import ScrollView
+        sv = ScrollView(bar_width=dp(3))
+        col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(12),
+                        padding=(0, dp(6), 0, dp(24)))
+        col.bind(minimum_height=col.setter("height"))
+
+        def card(h):
+            g = Glass(orientation="vertical", size_hint_y=None, height=dp(h), rad=dp(24),
+                      fill=.10, padding=(dp(16), dp(12)), spacing=dp(4))
+            col.add_widget(g)
+            return g
+
+        def line(parent, text, size=15, h=30, color=(1, 1, 1, 1), font=None):
+            lb = Label(text=fa(text), font_size=sp(size), color=color, size_hint_y=None,
+                       height=dp(h), halign="center", valign="middle")
+            if font:
+                lb.font_name = font
+            lb.bind(size=lambda w, v: setattr(w, "text_size", v))
+            parent.add_widget(lb)
+            return lb
+
+        # hero: name + version pill
+        g = card(176)
+        line(g, "MPDG Player", size=32, h=60, font="Display")
+        row = BoxLayout(size_hint_y=None, height=dp(36))
+        row.add_widget(Widget())
+        pill = Glass(size_hint=(None, None), size=(dp(150), dp(34)), rad=dp(17), fill=.18,
+                     padding=(dp(8), 0))
+        line(pill, "نسخه " + self.app_version(), size=15, h=34, color=tuple(self.c2))
+        row.add_widget(pill)
+        row.add_widget(Widget())
+        g.add_widget(row)
+        line(g, "پخش\u200cکننده موسیقی با طراحی شیشه\u200cای", size=13, h=28,
+             color=(1, 1, 1, .65))
+
+        # creator
+        g = card(96)
+        line(g, "سازنده", size=12, h=22, color=(1, 1, 1, .55))
+        line(g, CREATOR, size=21, h=36, color=tuple(self.c2))
+
+        # designers
+        g = card(128)
+        line(g, "طراحان", size=12, h=22, color=(1, 1, 1, .55))
+        for nm in DESIGNERS:
+            line(g, nm, size=19, h=34, color=tuple(self.c2))
+
+        # Myket intents
+        g = card(206)
+        g.spacing = dp(8)
+        for text, kind in (("ثبت نظر در مایکت", "comment"),
+                           ("صفحه برنامه در مایکت", "details"),
+                           ("برنامه\u200cهای دیگر سازنده", "developer")):
+            b = TxtBtn(text=fa(text))
+            b.bgc = [1, 1, 1, .10]
+            b.bind(on_release=lambda w, k=kind: self.open_myket(k))
+            g.add_widget(b)
+        sv.add_widget(col)
+        return sv
 
     def build(self):
         setup_font()
@@ -3309,7 +3363,7 @@ class GlassApp(App):
             panel._edge.rounded_rectangle = (x, y, w, h, R)
         panel.bind(pos=shape, size=shape)
 
-        top = Label(text="Welcome To", font_name="Display", font_size="19sp",
+        top = Label(text=fa("خوش آمدید به"), font_size="19sp",
                     color=(1, 1, 1, .78), halign="center", valign="bottom",
                     size_hint=(1, .30))
         name = Label(text="MPDG Player", font_name="Display", font_size="29sp",
@@ -3359,7 +3413,7 @@ class GlassApp(App):
                 Clock.schedule_once(lambda dt: self._perm_done(audio, perms, grants))
             request_permissions(permissions, done)
         except Exception:
-            self.toast("Permission request unavailable")
+            self.toast("درخواست دسترسی در دسترس نیست")
             self.rescan(True)
 
     def _perm_done(self, audio, perms, grants):
@@ -3368,7 +3422,7 @@ class GlassApp(App):
         except Exception:
             ok = True
         if not ok:
-            self.toast("Allow music access to see your songs")
+            self.toast("برای دیدن آهنگ\u200cها، دسترسی به موسیقی را مجاز کنید")
         if not self.songs or not self._scanned_once:
             self.rescan(True)
         Clock.schedule_once(lambda dt: self.ask_battery(), 1.5)
@@ -3458,9 +3512,9 @@ class GlassApp(App):
             save_hidden(self.hidden)
         self._scanning = True
         if self.songs:
-            self.toast("Scanning...")
+            self.toast("در حال جستجو...")
         else:
-            self.empty_text = "Loading your music..."
+            self.empty_text = fa("در حال بارگذاری موسیقی\u200cها...")
         cache = {s["path"]: s for s in self.songs}
         hidden = set(self.hidden)
         threading.Thread(target=self._scan_job, args=(cache, hidden), daemon=True).start()
@@ -3485,10 +3539,10 @@ class GlassApp(App):
             self._index()
             self.refresh()
         if final:
-            self.empty_text = ("" if self.songs else
-                               "No songs found.\nAllow music access when asked,\nthen tap refresh.")
+            self.empty_text = ("" if self.songs else fa(
+                "آهنگی پیدا نشد.\nهنگام درخواست، دسترسی به موسیقی را مجاز کنید\nو دکمه تازه\u200cسازی را بزنید."))
             if songs is not None:
-                self.toast("%d songs found" % len(songs))
+                self.toast("%d آهنگ پیدا شد" % len(songs))
 
     def set_query(self, text):
         self.q = text.strip().lower()
@@ -3509,9 +3563,8 @@ class GlassApp(App):
                          "sel": s["path"] in self.selected})
         self.rv.data = data
         self.nsongs = len(self.songs) + len(self.videos)
-        self.count_text = ("%d songs" % len(self.songs)) + (
-            ", %d video%s" % (len(self.videos), "" if len(self.videos) == 1 else "s")
-            if self.videos else "")
+        self.count_text = fa(("%d آهنگ" % len(self.songs)) + (
+            "، %d ویدیو" % len(self.videos) if self.videos else ""))
 
     def mark_current(self):
         for d in self.rv.data:
@@ -3575,10 +3628,11 @@ class GlassApp(App):
         n = len(self.selected)
         if not n:
             return
-        Confirm(title="Delete %d song%s?" % (n, "" if n == 1 else "s"),
-                msg="Delete from phone removes the audio files.\n"
-                    "Remove from list only hides them here\n(the refresh button brings them back).\n"
-                    "Videos are only removed from the list.").open()
+        Confirm(title=fa("حذف %d آهنگ؟" % n),
+                msg=fa("«حذف از گوشی» فایل\u200cهای صوتی را پاک می\u200cکند.\n"
+                       "«فقط از لیست حذف شود» آن\u200cها را فقط اینجا\n"
+                       "پنهان می\u200cکند (دکمه تازه\u200cسازی برشان می\u200cگرداند).\n"
+                       "ویدیوها فقط از لیست حذف می\u200cشوند.")).open()
 
     def do_delete(self, files):
         vsel = set(v["path"] for v in self.videos) & self.selected
@@ -3589,7 +3643,7 @@ class GlassApp(App):
             save_videos(self.videos)
             self.selected -= vsel
             self.refresh()
-            self.toast("%d video%s removed from the list" % (len(vsel), "" if len(vsel) == 1 else "s"))
+            self.toast("%d ویدیو از لیست حذف شد" % len(vsel))
         songs = [s for s in self.songs if s["path"] in self.selected]
         paths = [s["path"] for s in songs]
         self.sel_clear()
@@ -3653,10 +3707,10 @@ class GlassApp(App):
                 if ok:
                     gone.append(s["path"])
             if len(gone) < len(songs):
-                self.toast("Some files can't be deleted on this Android version")
+                self.toast("روی این نسخه اندروید بعضی فایل\u200cها قابل حذف نیستند")
             self._drop(gone)
         except Exception:
-            self.toast("Delete failed")
+            self.toast("حذف ناموفق بود")
 
     def _on_activity_result(self, code, result, intent):
         if code == VID_REQ:
@@ -3701,7 +3755,7 @@ class GlassApp(App):
         if ok:
             self._drop(paths)
         else:
-            self.toast("Delete cancelled")
+            self.toast("حذف لغو شد")
 
     def _drop(self, paths):
         ps = set(paths)
@@ -3717,7 +3771,7 @@ class GlassApp(App):
         elif self.remote.ready:
             self.write_queue()
             self.remote.send({"c": "queue"})
-        self.toast("%d song%s removed" % (len(ps), "" if len(ps) == 1 else "s"))
+        self.toast("%d آهنگ حذف شد" % len(ps))
 
     # ---- theme
     def set_hue(self, h):
@@ -3728,9 +3782,33 @@ class GlassApp(App):
         b = colorsys.hls_to_rgb(((h + 70) % 360) / 360., .55, .9)
         Animation(c1=[a[0], a[1], a[2], 1], c2=[b[0], b[1], b[2], 1], d=.8).start(self)
 
+    def tr(self, t):
+        """Used from kv: shaped Persian text."""
+        return fa(t)
+
+    def app_version(self):
+        try:
+            act = get_activity()
+            return str(act.getPackageManager().getPackageInfo(act.getPackageName(), 0).versionName)
+        except Exception:
+            return APP_VERSION
+
+    def open_myket(self, kind):
+        """Myket intents: rate/comment, app page, all apps of the developer."""
+        urls = {"comment": "myket://comment?id=" + MYKET_PKG,
+                "details": "myket://details?id=" + MYKET_PKG,
+                "developer": "myket://developer/" + MYKET_PKG}
+        try:
+            from jnius import autoclass
+            Intent = autoclass("android.content.Intent")
+            Uri = autoclass("android.net.Uri")
+            get_activity().startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(urls[kind])))
+        except Exception:
+            self.toast("مایکت روی این گوشی نصب نیست")
+
     def toast(self, msg):
         t = self.root.ids.toast
-        t.text = msg
+        t.text = fa(msg)
         Animation.cancel_all(t)
         (Animation(opacity=1, d=.2) + Animation(opacity=1, d=1.8) + Animation(opacity=0, d=.3)).start(t)
 
